@@ -91,6 +91,21 @@ def test_sale_items_cannot_be_returned_is_supported() -> None:
     assert claims[0]["verdict"] == "supported"
 
 
+@pytest.mark.parametrize(
+    "claim",
+    [
+        "Sale items can be returned within 30 days.",
+        "Unopened sale items can be returned within 30 days.",
+    ],
+)
+def test_near_tied_sale_contradiction_beats_support(claim: str) -> None:
+    claims = check(load_text("policy.txt"), claim)
+    assert len(claims) == 1
+    assert claims[0]["verdict"] == "unsupported"
+    assert claims[0]["evidence"] == "Sale items are final sale and cannot be returned."
+    assert claims[0]["reason"] == "Hard mismatch: negation differs from the evidence."
+
+
 def test_cli_missing_file_prints_one_line_error_and_exits_one() -> None:
     missing = ROOT / "examples" / "does-not-exist.txt"
     completed = subprocess.run(

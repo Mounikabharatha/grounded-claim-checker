@@ -70,6 +70,7 @@ Evidence candidates include the reference clauses first and then the full origin
 | “Opened items” against the policy’s “unopened items” | Unsupported | Unsupported | This was previously marked supported at 83% overlap. The opposite-prefix hard-mismatch check catches it. |
 | “You can bring back unused products within a month if you have proof of purchase.” | Unsupported | Supported | The lexical matcher misses paraphrases such as “bring back” for “return” and “a month” for “30 days.” `tests/test_known_failures.py` records this limitation. |
 | “Sale items cannot be exchanged for store credit.” | Partial | Arguably unsupported | Shared words raise the overlap score, but the policy says nothing about exchanges or store credit. |
+| “Sale items can be returned within 30 days” and “Unopened sale items can be returned within 30 days” | Unsupported | Unsupported | Manual testing found that the 30-day sentence could outweigh the sale-items prohibition. A near-tied contradictory candidate now overrides support. |
 | “Refunds are issued as store credit.” | Partial | Unsupported | This contradicts the stated refund method, but the checker treats the added detail as missing evidence. |
 | “Refunds go back to your original payment method.” | Partial | Supported | The checker misses the paraphrase “go back” for “issued”. |
 | “Unopened items can be returned within 30 days, but they need a receipt.” | Partial | Supported | The checker does not split on “but”, so it compares both claims together. |

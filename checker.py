@@ -170,13 +170,41 @@ def check(reference: str, answer: str) -> list[dict[str, str]]:
             overlap = len(claim_words & evidence_words)
             coverage = overlap / len(claim_words) if claim_words else 0.0
             scores.append((overlap, coverage, index))
-        _, coverage, best_index = max(scores, key=lambda score: (score[0], score[1]))
+        best_overlap, coverage, best_index = max(
+            scores, key=lambda score: (score[0], score[1])
+        )
         evidence = reference_evidence[best_index]
 
         hard_mismatches = _number_mismatches(claim, evidence)
         if _negated(claim) != _negated(evidence):
             hard_mismatches.append("negation differs from the evidence")
         hard_mismatches.extend(_opposite_prefix_mismatches(claim, evidence))
+
+        # A near-tied candidate may contain a crucial claim word (such as
+        # "sale") omitted by the best match and contradict it by polarity.
+        if not hard_mismatches and best_overlap >= 2:
+            best_words = reference_words[best_index]
+            min_alternative_overlap = max(2, best_overlap - 1)
+            for candidate_index, candidate in enumerate(reference_evidence):
+                if candidate_index == best_index:
+                    continue
+                candidate_words = reference_words[candidate_index]
+                candidate_overlap = len(claim_words & candidate_words)
+                if candidate_overlap < min_alternative_overlap:
+                    continue
+                if not ((claim_words & candidate_words) - best_words):
+                    continue
+
+                candidate_mismatches = []
+                if _negated(claim) != _negated(candidate):
+                    candidate_mismatches.append("negation differs from the evidence")
+                candidate_mismatches.extend(
+                    _opposite_prefix_mismatches(claim, candidate)
+                )
+                if candidate_mismatches:
+                    hard_mismatches = candidate_mismatches
+                    evidence = candidate
+                    break
 
         if hard_mismatches:
             verdict = "unsupported"
