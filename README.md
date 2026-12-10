@@ -4,6 +4,15 @@ A small standard-library Python checker that compares answer claims with a refer
 
 ## Setup and run
 
+Requires Python 3.9+. The project uses the standard library; `pytest` is the only additional dependency.
+
+Clone the repository and enter its directory:
+
+```sh
+git clone https://github.com/Mounikabharatha/grounded-claim-checker.git
+cd grounded-claim-checker
+```
+
 Install the test dependency:
 
 ```sh
