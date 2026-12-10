@@ -70,3 +70,13 @@ def test_policy_supports_each_of_its_own_clauses() -> None:
     claims = check(load_text("policy.txt"), load_text("policy.txt"))
     assert claims
     assert all(claim["verdict"] == "supported" for claim in claims)
+
+
+def test_cross_clause_conflict_uses_full_reference_sentence_as_evidence() -> None:
+    claims = check(
+        load_text("policy.txt"),
+        "Sale items may be returned for a full refund.",
+    )
+    assert len(claims) == 1
+    assert claims[0]["verdict"] == "unsupported"
+    assert claims[0]["evidence"] == "Sale items are final sale and cannot be returned."

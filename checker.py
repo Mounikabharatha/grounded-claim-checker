@@ -121,10 +121,12 @@ def _negated(text: str) -> bool:
     return bool(words & NEGATION_WORDS)
 
 
-def _cross_clause_negation_mismatches(claim: str, reference_groups: list[list[str]]) -> list[str]:
+def _cross_clause_negation_mismatches(
+    claim: str, reference_groups: list[list[str]]
+) -> tuple[list[str], str | None]:
     """Catch a claim that combines a subject and predicate split by reference 'and'."""
     if _negated(claim):
-        return []
+        return [], None
 
     claim_words = _content_words(claim)
     for group in reference_groups:
@@ -136,8 +138,12 @@ def _cross_clause_negation_mismatches(claim: str, reference_groups: list[list[st
                 continue
             for negative in negative_clauses:
                 if claim_words & _content_words(negative):
-                    return ["claim conflicts with a negated predicate in the same reference sentence"]
-    return []
+                    source_sentence = " and ".join(group)
+                    return (
+                        ["claim conflicts with a negated predicate in the same reference sentence"],
+                        source_sentence,
+                    )
+    return [], None
 
 
 def _number_mismatches(claim: str, evidence: str) -> list[str]:
@@ -196,7 +202,12 @@ def check(reference: str, answer: str) -> list[dict[str, str]]:
         if _negated(claim) != _negated(evidence):
             hard_mismatches.append("negation differs from the evidence")
         hard_mismatches.extend(_opposite_prefix_mismatches(claim, evidence))
-        hard_mismatches.extend(_cross_clause_negation_mismatches(claim, reference_groups))
+        cross_clause_mismatches, conflict_evidence = _cross_clause_negation_mismatches(
+            claim, reference_groups
+        )
+        hard_mismatches.extend(cross_clause_mismatches)
+        if conflict_evidence:
+            evidence = conflict_evidence
 
         if hard_mismatches:
             verdict = "unsupported"
