@@ -121,31 +121,6 @@ def _negated(text: str) -> bool:
     return bool(words & NEGATION_WORDS)
 
 
-def _cross_clause_negation_mismatches(
-    claim: str, reference_groups: list[list[str]]
-) -> tuple[list[str], str | None]:
-    """Catch a claim that combines a subject and predicate split by reference 'and'."""
-    if _negated(claim):
-        return [], None
-
-    claim_words = _content_words(claim)
-    for group in reference_groups:
-        positive_clauses = [clause for clause in group if not _negated(clause)]
-        negative_clauses = [clause for clause in group if _negated(clause)]
-        for positive in positive_clauses:
-            positive_overlap = len(claim_words & _content_words(positive))
-            if positive_overlap < 2:
-                continue
-            for negative in negative_clauses:
-                if claim_words & _content_words(negative):
-                    source_sentence = " and ".join(group)
-                    return (
-                        ["claim conflicts with a negated predicate in the same reference sentence"],
-                        source_sentence,
-                    )
-    return [], None
-
-
 def _number_mismatches(claim: str, evidence: str) -> list[str]:
     claim_numbers = set(NUMBER_RE.findall(claim))
     evidence_numbers = set(NUMBER_RE.findall(evidence))
@@ -165,21 +140,21 @@ def _number_mismatches(claim: str, evidence: str) -> list[str]:
 
 
 def check(reference: str, answer: str) -> list[dict[str, str]]:
-    """Classify each answer claim against its best-matching reference sentence.
+    """Classify each answer claim against its best-matching reference evidence.
 
     Verdict thresholds use distinct normalized content words from the claim:
     supported >= 80%, partial >= 35% and < 80%, unsupported < 35%.
     A missing claim number/duration or a negation difference is a hard mismatch.
     """
-    reference_groups = _split_clause_groups(reference)
-    reference_sentences = [clause for group in reference_groups for clause in group]
-    reference_words = [_content_words(sentence) for sentence in reference_sentences]
+    # Try clauses first so an exact clause match wins an otherwise equal tie.
+    reference_evidence = _split_clauses(reference) + _split_sentences(reference)
+    reference_words = [_content_words(evidence) for evidence in reference_evidence]
     results: list[dict[str, str]] = []
 
     for claim in _split_clauses(answer):
         claim_words = _content_words(claim)
 
-        if not reference_sentences:
+        if not reference_evidence:
             results.append({
                 "claim": claim,
                 "verdict": "unsupported",
@@ -196,18 +171,12 @@ def check(reference: str, answer: str) -> list[dict[str, str]]:
             coverage = overlap / len(claim_words) if claim_words else 0.0
             scores.append((overlap, coverage, index))
         _, coverage, best_index = max(scores, key=lambda score: (score[0], score[1]))
-        evidence = reference_sentences[best_index]
+        evidence = reference_evidence[best_index]
 
         hard_mismatches = _number_mismatches(claim, evidence)
         if _negated(claim) != _negated(evidence):
             hard_mismatches.append("negation differs from the evidence")
         hard_mismatches.extend(_opposite_prefix_mismatches(claim, evidence))
-        cross_clause_mismatches, conflict_evidence = _cross_clause_negation_mismatches(
-            claim, reference_groups
-        )
-        hard_mismatches.extend(cross_clause_mismatches)
-        if conflict_evidence:
-            evidence = conflict_evidence
 
         if hard_mismatches:
             verdict = "unsupported"

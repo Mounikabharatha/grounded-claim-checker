@@ -1,6 +1,8 @@
 from pathlib import Path
 
 import pytest
+import subprocess
+import sys
 
 from checker import check
 
@@ -19,6 +21,7 @@ def load_text(name: str) -> str:
         ("answer_supported.txt", ["supported", "supported"]),
         ("answer_unsupported.txt", ["unsupported", "unsupported"]),
         ("answer_partial.txt", ["partial", "supported"]),
+        ("answer_off_topic.txt", ["unsupported"]),
     ],
 )
 def test_example_claim_verdicts(answer_file: str, expected_verdicts: list[str]) -> None:
@@ -80,3 +83,30 @@ def test_cross_clause_conflict_uses_full_reference_sentence_as_evidence() -> Non
     assert len(claims) == 1
     assert claims[0]["verdict"] == "unsupported"
     assert claims[0]["evidence"] == "Sale items are final sale and cannot be returned."
+
+
+def test_sale_items_cannot_be_returned_is_supported() -> None:
+    claims = check(load_text("policy.txt"), "Sale items cannot be returned.")
+    assert len(claims) == 1
+    assert claims[0]["verdict"] == "supported"
+
+
+def test_cli_missing_file_prints_one_line_error_and_exits_one() -> None:
+    missing = ROOT / "examples" / "does-not-exist.txt"
+    completed = subprocess.run(
+        [
+            sys.executable,
+            str(ROOT / "cli.py"),
+            "--reference",
+            str(missing),
+            "--answer",
+            str(EXAMPLES / "answer_supported.txt"),
+        ],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert completed.returncode == 1
+    assert completed.stdout == ""
+    assert completed.stderr == f"error: file not found: {missing}\n"

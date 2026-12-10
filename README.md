@@ -1,37 +1,49 @@
 # Grounded claim checker
 
-A small standard-library Python checker that compares answer claims with a reference policy. It is a transparent lexical baseline, not a semantic entailment model.
+## Quick start
 
-## Setup and run
-
-Requires Python 3.9+. The project uses the standard library; `pytest` is the only additional dependency.
-
-Clone the repository and enter its directory:
+Requires Python 3.9+. The project uses the standard library; `pytest` is its only additional dependency.
 
 ```sh
-git clone https://github.com/Mounikabharatha/grounded-claim-checker.git
+git clone https://github.com/Mounikabharatha/grounded-claim-checker
 cd grounded-claim-checker
-```
-
-Install the test dependency:
-
-```sh
+python3 -m venv .venv
+source .venv/bin/activate
 pip install -r requirements.txt
-```
-
-Run the tests:
-
-```sh
 pytest
+python3 cli.py --reference examples/policy.txt --answer examples/answer_supported.txt
 ```
 
-Run the CLI:
+## What it does
 
-```sh
-python cli.py --reference examples/policy.txt --answer examples/answer_supported.txt
-```
+The checker splits an answer into claims and compares each claim with a policy reference. It returns a `supported`, `partial`, or `unsupported` verdict with an evidence passage and a short reason.
 
-Example CLI output:
+## Project layout
+
+- `.gitignore` — excludes Python caches and virtual environments.
+- `README.md` — usage, examples, and known limitations.
+- `checker.py` — claim splitting, matching, and verdict rules.
+- `cli.py` — command-line interface and readable result table.
+- `pytest.ini` — configures imports for `pytest`.
+- `requirements.txt` — the `pytest` test dependency.
+- `examples/policy.txt` — refund and return policy used by the examples.
+- `examples/answer_supported.txt` — two supported claims.
+- `examples/answer_unsupported.txt` — unsupported claims.
+- `examples/answer_partial.txt` — a partial claim and a supported claim.
+- `examples/answer_off_topic.txt` — an off-topic answer.
+- `tests/test_checker.py` — example verdicts and checker behavior tests.
+- `tests/test_known_failures.py` — a documented paraphrase limitation.
+
+## Examples
+
+| Answer file | Verdicts |
+|---|---|
+| `examples/answer_supported.txt` | supported, supported |
+| `examples/answer_unsupported.txt` | unsupported, unsupported |
+| `examples/answer_partial.txt` | partial, supported |
+| `examples/answer_off_topic.txt` | unsupported |
+
+Sample CLI output for `answer_supported.txt`:
 
 ```text
 +----------------------------------------+---------------+--------------------------------------------------+--------------------------------------------+
@@ -49,14 +61,20 @@ Example CLI output:
 
 The checker splits both the reference and answer at sentence boundaries, semicolons, and standalone “and”. It normalizes words to lowercase, strips punctuation, and applies simple suffix rules for `-s`, `-es`, `-ed`, and `-ing`. A small `need`/`require` equivalence supports the rephrased receipt example. Stopwords are excluded from the distinct content-word overlap score.
 
-The best evidence clause is the one with the most shared content words; coverage breaks ties. A claim is supported at 80% coverage or more, partial at 35% to below 80%, and unsupported below 35%. Any claim number missing from the selected evidence clause, an unmatched numeric duration, a negation difference, or an opposite `un-`, `non-`, or `in-` prefix makes the claim unsupported. When splitting a sentence separates a subject from its negated predicate, the checker also checks for a claim that combines terms from both clauses.
+Evidence candidates include the reference clauses first and then the full original sentences. The candidate with the most shared content words wins; claim coverage breaks ties, so an exact clause match wins an otherwise equal tie. A claim is supported at 80% coverage or more, partial at 35% to below 80%, and unsupported below 35%. Any claim number missing from the selected evidence, an unmatched numeric duration, a negation difference, or an opposite `un-`, `non-`, or `in-` prefix makes the claim unsupported.
 
 ## Where it gets it wrong
 
 | Case | Checker says | Correct verdict | Notes |
 |---|---|---|---|
-| “Opened items” against the policy’s “unopened items” | Unsupported | Unsupported | This was previously marked supported at 83% overlap. I added an opposite-prefix hard-mismatch check. |
-| “You can bring back unused products within a month if you have proof of purchase.” | Unsupported | Supported | The lexical matcher misses paraphrases such as “bring back” for “return” and “a month” for “30 days.” `tests/test_known_failures.py` records this known limitation. |
+| “Opened items” against the policy’s “unopened items” | Unsupported | Unsupported | This was previously marked supported at 83% overlap. The opposite-prefix hard-mismatch check catches it. |
+| “You can bring back unused products within a month if you have proof of purchase.” | Unsupported | Supported | The lexical matcher misses paraphrases such as “bring back” for “return” and “a month” for “30 days.” `tests/test_known_failures.py` records this limitation. |
 | “Sale items cannot be exchanged for store credit.” | Partial | Arguably unsupported | Shared words raise the overlap score, but the policy says nothing about exchanges or store credit. |
+| “Refunds are issued as store credit.” | Partial | Unsupported | This contradicts the stated refund method, but the checker treats the added detail as missing evidence. |
+| “Refunds go back to your original payment method.” | Partial | Supported | The checker misses the paraphrase “go back” for “issued”. |
+| “Unopened items can be returned within 30 days, but they need a receipt.” | Partial | Supported | The checker does not split on “but”, so it compares both claims together. |
+| “Our store is open from 9am to 5pm.” | Unsupported | Unsupported | The verdict is right because the claim is off-topic, but the prefix check can mistake “open” for “unopened”; the unmatched numbers also affect the reason. |
 
-Word overlap can confuse shared vocabulary with shared meaning, and the negation check does not understand scope. With more time, I would improve paraphrase handling and distinguish missing evidence from a claim that is contradicted by policy.
+## What I'd change with more time
+
+I would separate “contradicted” from “not mentioned” so a conflict is distinct from missing evidence, then use a small NLI (entailment) model to handle paraphrases while keeping the evidence sentence visible.

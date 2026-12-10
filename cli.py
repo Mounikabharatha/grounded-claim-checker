@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import sys
 import textwrap
 from pathlib import Path
 
@@ -49,8 +50,13 @@ def main() -> None:
     parser.add_argument("--answer", required=True, type=Path, help="Path to the answer text")
     args = parser.parse_args()
 
-    reference = args.reference.read_text(encoding="utf-8")
-    answer = args.answer.read_text(encoding="utf-8")
+    try:
+        reference = args.reference.read_text(encoding="utf-8")
+        answer = args.answer.read_text(encoding="utf-8")
+    except FileNotFoundError as error:
+        missing_path = error.filename or "input file"
+        print(f"error: file not found: {missing_path}", file=sys.stderr)
+        raise SystemExit(1) from None
     print(render_table(check(reference, answer)))
 
 
